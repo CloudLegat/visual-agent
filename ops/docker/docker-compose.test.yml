@@ -1,0 +1,55 @@
+name: visual-agent-test
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    command: [postgres, -c, shared_buffers=32MB, -c, max_connections=40, -c, fsync=off]
+    mem_limit: 256m
+    environment:
+      POSTGRES_DB: visual
+      POSTGRES_PASSWORD: bootstrap-local
+      POSTGRES_USER: postgres
+    tmpfs: [/var/lib/postgresql/data]
+    volumes:
+      - ./postgres/init-db-schema.sql:/docker-entrypoint-initdb.d/init-db-schema.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U visual_app -d visual]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4.1.4-management-alpine
+    hostname: visual-rabbitmq-test
+    mem_limit: 512m
+    tmpfs: [/var/lib/rabbitmq]
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    healthcheck:
+      test: [CMD-SHELL, rabbitmq-diagnostics -q check_port_connectivity]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  test:
+    image: visual-agent-tooling:local
+    build:
+      context: ../..
+      dockerfile: ops/docker/Dockerfile
+      target: tooling
+    mem_limit: 2g
+    command: [yarn, test:integration]
+    environment:
+      TEST_DB_HOST: postgres
+      TEST_RABBITMQ_HOST: rabbitmq
+    volumes:
+      - ../..:/app
+      - /app/node_modules
+      - ../../artifacts/photos:/app/artifacts/photos:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy

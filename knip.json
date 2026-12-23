@@ -1,0 +1,10 @@
+{
+  "entry": [
+    "src/{consumer,telegram,telegram-smoke,cli,migrate,mcp,mcp-smoke,web}.ts"
+  ],
+  "ignore": [
+    "ormconfig.ts",
+    "web/public/**",
+    "src/**/typeorm/migrations/**"
+  ]
+}

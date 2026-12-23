@@ -1,0 +1,184 @@
+{
+  "users": [
+    {
+      "name": "visual-consumer",
+      "password": "consumer-local",
+      "tags": []
+    },
+    {
+      "name": "visual-outbox",
+      "password": "outbox-local",
+      "tags": []
+    },
+    {
+      "name": "visual-telegram",
+      "password": "telegram-local",
+      "tags": []
+    },
+    {
+      "name": "visual-admin",
+      "password": "admin-local",
+      "tags": [
+        "administrator"
+      ]
+    }
+  ],
+  "vhosts": [
+    {
+      "name": "/"
+    }
+  ],
+  "permissions": [
+    {
+      "user": "visual-consumer",
+      "vhost": "/",
+      "configure": "^visual\\.edit-jobs$",
+      "write": "^$",
+      "read": "^visual\\.edit-jobs$"
+    },
+    {
+      "user": "visual-outbox",
+      "vhost": "/",
+      "configure": "^$",
+      "write": "^visual\\.(jobs|events)$",
+      "read": "^$"
+    },
+    {
+      "user": "visual-telegram",
+      "vhost": "/",
+      "configure": "^visual\\.telegram(-smoke)?-notifications$",
+      "write": "^$",
+      "read": "^visual\\.telegram(-smoke)?-notifications$"
+    },
+    {
+      "user": "visual-admin",
+      "vhost": "/",
+      "configure": ".*",
+      "write": ".*",
+      "read": ".*"
+    }
+  ],
+  "queues": [
+    {
+      "name": "visual.edit-jobs",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "visual.dlx",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-delivery-limit": 5,
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "visual.telegram-notifications",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "visual.dlx",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-delivery-limit": 5,
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "visual.telegram-smoke-notifications",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "visual.dlx",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-delivery-limit": 5,
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "visual.parking",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": -1
+      }
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "visual.jobs",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "visual.events",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "visual.dlx",
+      "vhost": "/",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "bindings": [
+    {
+      "source": "visual.jobs",
+      "vhost": "/",
+      "destination": "visual.edit-jobs",
+      "destination_type": "queue",
+      "routing_key": "edit.requested",
+      "arguments": {}
+    },
+    {
+      "source": "visual.events",
+      "vhost": "/",
+      "destination": "visual.telegram-notifications",
+      "destination_type": "queue",
+      "routing_key": "job.finished.telegram",
+      "arguments": {}
+    },
+    {
+      "source": "visual.events",
+      "vhost": "/",
+      "destination": "visual.telegram-smoke-notifications",
+      "destination_type": "queue",
+      "routing_key": "job.finished.telegram-smoke",
+      "arguments": {}
+    },
+    {
+      "source": "visual.dlx",
+      "vhost": "/",
+      "destination": "visual.parking",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    }
+  ],
+  "policies": [
+    {
+      "name": "visual-reject-overflow",
+      "vhost": "/",
+      "pattern": "^visual\\.(edit-jobs|telegram-notifications)$",
+      "apply-to": "quorum_queues",
+      "priority": 0,
+      "definition": {
+        "overflow": "reject-publish"
+      }
+    }
+  ]
+}

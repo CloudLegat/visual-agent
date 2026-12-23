@@ -1,0 +1,11 @@
+/.venv/
+/venv/
+/models/
+/photos/
+/benchmark-output/
+/benchmark-u2netp/
+/benchmark-u2net/
+/.mypy_cache/
+/.ruff_cache/
+/__pycache__/
+/remove.png

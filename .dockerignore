@@ -1,0 +1,17 @@
+**/.dockerignore
+**/.env
+**/.env.*
+**/.git
+**/.gitignore
+**/.vscode
+**/dist
+**/node_modules
+**/npm-debug.log
+.skillstate
+artifacts
+docs
+ml
+AGENTS.md
+CLAUDE.md
+DECISIONS.md
+README.md

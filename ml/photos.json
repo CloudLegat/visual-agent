@@ -1,0 +1,31 @@
+[
+  {
+    "file": "apple.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Pink_Lady.jpg",
+    "author": "Krzysztof Golik",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "inspect": "Compact subject, curved contour, and contact shadow",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/43/Apple_Pink_Lady.jpg",
+    "sha256": "3561ce06c9989b0184897773694f9b4f91b3bd478fe4330e717bd59777786e21"
+  },
+  {
+    "file": "bicycle.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Purple_bicycle_leaning_against_a_stone_wall.jpg",
+    "author": "Savszymura",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "inspect": "Spokes, openings in the frame, and stone texture",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/7/7f/Purple_bicycle_leaning_against_a_stone_wall.jpg",
+    "sha256": "cc266c207e6e7e151388f53af154f405481dfed57efa2e7e68c0509d754150ff"
+  },
+  {
+    "file": "cat.jpeg",
+    "source": "https://commons.wikimedia.org/wiki/File:Tabby_cat_asleep_in_grass.jpeg",
+    "author": "Lewis Collard",
+    "license": "Attribution required; use and modification permitted under the terms on the source page",
+    "inspect": "Fur edges and textured grass",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/56/Tabby_cat_asleep_in_grass.jpeg",
+    "sha256": "260eefb8d281e951776de42701e9f8bb7b8ce4e8fc9286a6026e2813b71bcd61"
+  }
+]

@@ -1,0 +1,208 @@
+name: visual-agent
+
+x-runtime: &runtime
+  build:
+    context: ../..
+    dockerfile: ops/docker/Dockerfile
+    target: runtime
+  image: visual-agent:local
+  init: true
+  stop_grace_period: 20s
+  mem_limit: 256m
+
+x-database: &database
+  DB_DATABASE: visual
+  DB_HOST: postgres
+  DB_PASSWORD: app-local
+  DB_POOL_SIZE: '5'
+  DB_PORT: '5432'
+  DB_SSL: 'false'
+  DB_USERNAME: visual_app
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
+x-outbox: &outbox
+  RABBITMQ_OUTBOX_URL: amqp://visual-outbox:outbox-local@rabbitmq:5672
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    command: [postgres, -c, shared_buffers=32MB, -c, max_connections=40]
+    mem_limit: 256m
+    environment:
+      POSTGRES_DB: visual
+      POSTGRES_PASSWORD: bootstrap-local
+      POSTGRES_USER: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init-db-schema.sql:/docker-entrypoint-initdb.d/init-db-schema.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U visual_app -d visual]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4.1.4-management-alpine
+    hostname: visual-rabbitmq
+    mem_limit: 512m
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    healthcheck:
+      test: [CMD-SHELL, rabbitmq-diagnostics -q check_port_connectivity]
+      interval: 4s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    <<: *runtime
+    command: [node, dist/src/migrate.js]
+    environment:
+      <<: *database
+      DB_PASSWORD: owner-local
+      DB_USERNAME: visual_owner
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  consumer:
+    <<: *runtime
+    command: [node, dist/src/consumer.js]
+    restart: "no"
+    mem_limit: 512m
+    environment:
+      <<: [*database, *outbox]
+      AGENT_RUNTIME_URL: ${AGENT_RUNTIME_URL:-http://host.docker.internal:8788}
+      ML_BASE_URL: ${ML_BASE_URL:-http://host.docker.internal:8787}
+      RABBITMQ_CONSUMER_URL: amqp://visual-consumer:consumer-local@rabbitmq:5672
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:9464/ready]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  telegram:
+    <<: *runtime
+    profiles: [telegram]
+    command: [node, dist/src/telegram.js]
+    restart: "no"
+    environment:
+      <<: *database
+      RABBITMQ_TELEGRAM_URL: amqp://visual-telegram:telegram-local@rabbitmq:5672
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  cli:
+    <<: *runtime
+    profiles: [tools]
+    user: root
+    entrypoint: [node, dist/src/cli.js]
+    command: [--help]
+    environment:
+      <<: *database
+      LOG_LEVEL: ${LOG_LEVEL:-warn}
+      ML_BASE_URL: ${ML_BASE_URL:-http://host.docker.internal:8787}
+      RABBITMQ_CONSUMER_URL: amqp://visual-consumer:consumer-local@rabbitmq:5672
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ../../artifacts:/app/artifacts
+
+  telegram-smoke:
+    <<: *runtime
+    profiles: [tools]
+    user: root
+    entrypoint: [node, dist/src/telegram-smoke.js]
+    command: []
+    environment:
+      <<: *database
+      LOG_LEVEL: ${LOG_LEVEL:-warn}
+      METRICS_PORT: '0'
+      ML_BASE_URL: ${ML_BASE_URL:-http://host.docker.internal:8787}
+      RABBITMQ_TELEGRAM_URL: amqp://visual-telegram:telegram-local@rabbitmq:5672
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ../../artifacts:/app/artifacts
+
+  mcp:
+    <<: *runtime
+    profiles: [tools]
+    entrypoint: [node, dist/src/mcp.js]
+    command: []
+    stdin_open: true
+    environment:
+      <<: *database
+      LOG_LEVEL: ${LOG_LEVEL:-warn}
+      MCP_OWNER_ID: ${MCP_OWNER_ID:-local:mcp}
+    volumes:
+      - ../../artifacts:/app/artifacts:ro
+
+  mcp-smoke:
+    <<: *runtime
+    profiles: [tools]
+    user: root
+    entrypoint: [node, dist/src/mcp-smoke.js]
+    command: []
+    environment:
+      <<: *database
+      LOG_LEVEL: ${LOG_LEVEL:-warn}
+      MCP_OWNER_ID: ${MCP_OWNER_ID:-local:mcp-smoke}
+    volumes:
+      - ../../artifacts:/app/artifacts
+
+  web:
+    <<: *runtime
+    profiles: [web]
+    command: [node, dist/src/web.js]
+    restart: "no"
+    environment:
+      <<: *database
+      WEB_ACCESS_CODES: ${WEB_ACCESS_CODES:-}
+      WEB_HOST: 0.0.0.0
+      WEB_MAX_UPLOAD_BYTES: ${WEB_MAX_UPLOAD_BYTES:-10485760}
+      WEB_STATIC_DIR: /app/web
+    ports:
+      - ${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8790}:8790
+    volumes:
+      - ../../web/public:/app/web:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8790/visual-agent/api/health]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  app:
+    profiles: [tools]
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: ops/docker/Dockerfile
+      target: tooling
+    image: visual-agent-tooling:local
+    mem_limit: 2g
+    volumes:
+      - ../..:/app
+      - /app/node_modules
+      - yarn-cache:/root/.yarn/berry
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  yarn-cache:

@@ -1,0 +1,12 @@
+.yarn/install-state.gz
+node_modules
+dist
+artifacts
+.skillstate
+.env
+.env.*
+!.env.example
+ml/models
+ml/.venv
+ml/venv
+**/__pycache__
